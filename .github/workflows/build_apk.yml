@@ -1,0 +1,336 @@
+name: Build Rafiq Al-Khayr APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Initialize Flutter Android project
+        run: |
+          flutter create --platforms=android --org com.almahdali --project-name rafiq_alkhayr .
+      - name: Write pubspec.yaml
+        run: |
+          cat << 'YAML_EOF' > pubspec.yaml
+          name: rafiq_alkhayr
+          description: تطبيق رفيق الخير
+          publish_to: 'none'
+          version: 1.0.0+1
+          environment:
+            sdk: '>=3.2.0 <4.0.0'
+          dependencies:
+            flutter:
+              sdk: flutter
+            flutter_localizations:
+              sdk: flutter
+            shared_preferences: ^2.2.3
+            flutter_tts: ^4.0.2
+            flutter_local_notifications: ^17.2.2
+          flutter:
+            uses-material-design: true
+          YAML_EOF
+      - name: Write lib/main.dart
+        run: |
+          cat << 'DART_EOF' > lib/main.dart
+          import 'dart:async';
+          import 'package:flutter/material.dart';
+          import 'package:flutter/services.dart';
+          import 'package:flutter_localizations/flutter_localizations.dart';
+          import 'package:flutter_tts/flutter_tts.dart';
+          import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+
+          final notificationsPlugin = FlutterLocalNotificationsPlugin();
+
+          Future<void> main() async {
+            WidgetsFlutterBinding.ensureInitialized();
+            await notificationsPlugin.initialize(
+              const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+            );
+            runApp(const RafiqAlKhayrApp());
+          }
+
+          class RafiqAlKhayrApp extends StatelessWidget {
+            const RafiqAlKhayrApp({super.key});
+            @override
+            Widget build(BuildContext context) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                title: 'رفيق الخير',
+                locale: const Locale('ar'),
+                supportedLocales: const [Locale('ar')],
+                localizationsDelegates: const [
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                theme: ThemeData(
+                  useMaterial3: true,
+                  scaffoldBackgroundColor: const Color(0xFFFBF8F1),
+                  colorScheme: ColorScheme.fromSeed(
+                    seedColor: const Color(0xFF0E3B2E),
+                    primary: const Color(0xFF0E3B2E),
+                    secondary: const Color(0xFFC8A252),
+                  ),
+                ),
+                home: const HomeScreen(),
+              );
+            }
+          }
+
+          class ItemData {
+            final String id, sec, title, body, evidence, source, howTo;
+            const ItemData(this.id, this.sec, this.title, this.body, this.evidence, this.source, this.howTo);
+          }
+
+          const kItems = [
+            ItemData('s1', 'sunnah', 'سنة السواك', 'مطهرة للفم ومرضاة للرب عند كل وضوء وصلاة.', '«لولا أن أشق على أمتي لأمرتهم بالسواك عند كل صلاة»', 'متفق عليه (البخاري 887، مسلم 252)', 'استك عند الوضوء وقبل كل صلاة.'),
+            ItemData('s2', 'sunnah', 'التيامن في الشأن كله', 'البدء باليمين في اللبس والطهور والأكل.', '«كان النبي ﷺ يعجبه التيمن في تنعله وترجله وطهوره وفي شأنه كله»', 'متفق عليه (البخاري 168، مسلم 268)', 'ابدأ باليمين في اللبس والطعام والمصافحة.'),
+            ItemData('s3', 'sunnah', 'الوضوء قبل النوم', 'النوم على طهارة وعلى الشق الأيمن.', '«إذا أتيت مضجعك فتوضأ وضوءك للصلاة ثم اضطجع على شقك الأيمن»', 'متفق عليه (البخاري 247، مسلم 2710)', 'توضأ قبل الفراش واقرأ أذكار النوم.'),
+            ItemData('i1', 'ibadah', 'المحافظة على صلاة الوتر', 'سنة مؤكدة وختام صلاة الليل.', '«إن الله وتر يحب الوتر فأوتروا يا أهل القرآن»', 'أبو داود 1416، الترمذي 453', 'أوتر ولو بركعة قبل النوم.'),
+            ItemData('i2', 'ibadah', 'صلاة الضحى', 'صدقة عن كل مفصل وأقلها ركعتان.', '«ويجزئ من ذلك ركعتان يركعهما من الضحى»', 'صحيح مسلم 720', 'صل ركعتين بعد الشروق بربع ساعة.'),
+            ItemData('d1', 'deeds', 'بر الوالدين', 'أعظم أبواب الجنة المفتوحة في الدنيا.', '﴿وَبِالْوَالِدَيْنِ إِحْسَانًا﴾', 'سورة الإسراء: 23', 'اتصل بوالديك اليوم وادعُ لهما.'),
+            ItemData('d2', 'deeds', 'صلة الرحم', 'سبب لبسط الرزق والبركة في العمر.', '«من أحب أن يبسط له في رزقه وينسأ له في أثره فليصل رحمه»', 'متفق عليه', 'تفقد قريبًا لم تتواصل معه منذ مدة.'),
+            ItemData('b1', 'benefits', 'حقيقة التوكل على الله', 'اعتماد القلب على الله مع الأخذ بالأسباب.', '﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾', 'سورة الطلاق: 3', 'خذ بالأسباب وفوض النتيجة إلى الله.'),
+            ItemData('a1', 'akhirah', 'كن في الدنيا كأنك غريب', 'تذكير رقيق بقصر الدنيا والاستعداد للقاء الله.', '«كن في الدنيا كأنك غريب أو عابر سبيل»', 'صحيح البخاري 6416', 'جدد التوبة كل ليلة ونم بقلب سليم.'),
+          ];
+
+          const kAdhkar = [
+            ('m1', 'الصباح', 'سيد الاستغفار', 'اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدك... فاغفر لي فإنه لا يغفر الذنوب إلا أنت.', 1, 'حصن المسلم — البخاري 6306'),
+            ('m2', 'الصباح', 'أصبحنا وأصبح الملك لله', 'أصبحنا وأصبح الملك لله والحمد لله، لا إله إلا الله وحده لا شريك له...', 1, 'حصن المسلم — مسلم 2723'),
+            ('m3', 'الصباح', 'الاستحفاظ باسم الله', 'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.', 3, 'حصن المسلم — أبو داود 5088'),
+            ('e1', 'المساء', 'أمسينا وأمسى الملك لله', 'أمسينا وأمسى الملك لله والحمد لله، لا إله إلا الله وحده لا شريك له...', 1, 'حصن المسلم — مسلم 2723'),
+            ('e2', 'المساء', 'التعوذ بكلمات الله', 'أعوذ بكلمات الله التامات من شر ما خلق.', 3, 'حصن المسلم — مسلم 2709'),
+            ('n1', 'النوم', 'باسمك اللهم أموت وأحيا', 'باسمك اللهم أموت وأحيا.', 1, 'حصن المسلم — البخاري 6324'),
+            ('n2', 'النوم', 'التسبيح قبل النوم', 'سبحان الله (33)، والحمد لله (33)، والله أكبر (34).', 33, 'حصن المسلم — متفق عليه'),
+          ];
+
+          const kSteps = ['المحافظة على الصلوات في أوقاتها', 'قراءة شيء من القرآن', 'أذكار الصباح والمساء', 'بر الوالدين', 'صلة الرحم', 'الصدقة ولو بالقليل', 'الاستغفار والتوبة'];
+
+          class HomeScreen extends StatefulWidget {
+            const HomeScreen({super.key});
+            @override
+            State<HomeScreen> createState() => _HomeScreenState();
+          }
+
+          class _HomeScreenState extends State<HomeScreen> {
+            final _tts = FlutterTts();
+            String _view = 'home';
+            String _dhikrGroup = 'الصباح';
+            int _salawat = 0;
+            bool _voiceOn = true;
+            final _doneSteps = <int>{};
+            final _counts = <String, int>{};
+
+            @override
+            void initState() {
+              super.initState();
+              _tts.setLanguage('ar-SA');
+              _load();
+            }
+
+            Future<void> _load() async {
+              final p = await SharedPreferences.getInstance();
+              setState(() {
+                _salawat = p.getInt('salawat') ?? 0;
+                _voiceOn = p.getBool('voiceOn') ?? true;
+              });
+            }
+
+            Future<void> _notifyAndSpeak(String title, String body) async {
+              const det = NotificationDetails(android: AndroidNotificationDetails('rafiq_ch', 'تذكيرات رفيق الخير', importance: Importance.high, priority: Priority.high));
+              await notificationsPlugin.show(DateTime.now().millisecondsSinceEpoch % 10000, title, body, det);
+              if (_voiceOn) {
+                await _tts.stop();
+                await _tts.speak('$title. $body');
+              }
+            }
+
+            void _about() {
+              showDialog(
+                context: context,
+                builder: (_) => AlertDialog(
+                  backgroundColor: const Color(0xFFFBF8F1),
+                  title: const Text('عن التطبيق', textAlign: TextAlign.center),
+                  content: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('«خيرٌ تتعلمه، وسنةٌ تحييها، وعبادةٌ تحافظ عليها، وأثرٌ طيب تتركه»', textAlign: TextAlign.center),
+                      Divider(height: 20),
+                      Text('م. عبدالرحمن المهدلي', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Directionality(textDirection: TextDirection.ltr, child: Text('+967 776768126')),
+                    ],
+                  ),
+                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق'))],
+                ),
+              );
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              return Scaffold(
+                appBar: AppBar(backgroundColor: const Color(0xFF0E3B2E), foregroundColor: Colors.white, title: const Text('رفيق الخير')),
+                drawer: Drawer(
+                  backgroundColor: const Color(0xFF0E3B2E),
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        const Padding(padding: EdgeInsets.all(20), child: Text('رفيق الخير', style: TextStyle(color: Color(0xFFE5CFA0), fontSize: 22, fontWeight: FontWeight.bold))),
+                        Expanded(
+                          child: ListView(
+                            children: [
+                              for (final e in [('الصفحة الرئيسية', 'home'), ('خطوات الخير', 'steps'), ('أذكار حصن المسلم', 'adhkar'), ('سنن نبوية', 'sunnah'), ('عبادات وطاعات', 'ibadah'), ('أعمال صالحة', 'deeds'), ('فوائد إيمانية', 'benefits'), ('لا تنسَ الآخرة', 'akhirah'), ('الإشعارات', 'settings')])
+                                ListTile(
+                                  title: Text(e.$1, style: TextStyle(color: _view == e.$2 ? const Color(0xFFE5CFA0) : Colors.white)),
+                                  onTap: () { setState(() => _view = e.$2); Navigator.pop(context); },
+                                ),
+                            ],
+                          ),
+                        ),
+                        ListTile(title: const Text('عن التطبيق', style: TextStyle(color: Colors.white70, fontSize: 13)), onTap: () { Navigator.pop(context); _about(); }),
+                      ],
+                    ),
+                  ),
+                ),
+                body: _body(),
+              );
+            }
+
+            Widget _body() {
+              if (_view == 'steps') {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('خطوات الخير (${_doneSteps.length}/${kSteps.length})', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0E3B2E))),
+                    for (var i = 0; i < kSteps.length; i++)
+                      CheckboxListTile(
+                        value: _doneSteps.contains(i),
+                        title: Text(kSteps[i]),
+                        onChanged: (_) => setState(() => _doneSteps.contains(i) ? _doneSteps.remove(i) : _doneSteps.add(i)),
+                      ),
+                  ],
+                );
+              }
+              if (_view == 'adhkar') {
+                final list = kAdhkar.where((d) => d.$2 == _dhikrGroup).toList();
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Wrap(spacing: 8, children: [for (final g in ['الصباح', 'المساء', 'النوم']) ChoiceChip(label: Text(g), selected: _dhikrGroup == g, onSelected: (_) => setState(() => _dhikrGroup = g))]),
+                    const SizedBox(height: 10),
+                    for (final d in list)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(d.$3, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0E3B2E))),
+                              const SizedBox(height: 6),
+                              Text(d.$4, style: const TextStyle(fontSize: 16)),
+                              Text(d.$6, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                              const SizedBox(height: 8),
+                              Row(children: [
+                                ElevatedButton(onPressed: () => setState(() => _counts[d.$1] = ((_counts[d.$1] ?? 0) < d.$5) ? (_counts[d.$1] ?? 0) + 1 : d.$5), child: Text('${_counts[d.$1] ?? 0} / ${d.$5}')),
+                                const SizedBox(width: 8),
+                                IconButton(icon: const Icon(Icons.volume_up), onPressed: () => _tts.speak('${d.$3}. ${d.$4}')),
+                              ]),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }
+              if (_view == 'settings') {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    SwitchListTile(title: const Text('النطق الصوتي للإشعارات'), value: _voiceOn, onChanged: (v) async { setState(() => _voiceOn = v); (await SharedPreferences.getInstance()).setBool('voiceOn', v); }),
+                    ElevatedButton(onPressed: () => _notifyAndSpeak('تذكير رفيق الخير', 'اللهم صل وسلم على نبينا محمد'), child: const Text('تجربة إشعار صوتي')),
+                  ],
+                );
+              }
+              if (_view != 'home') {
+                final items = kItems.where((e) => e.sec == _view).toList();
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [for (final it in items) Card(child: ListTile(title: Text(it.title), subtitle: Text('${it.evidence}\n${it.source}'), isThreeLine: true, onTap: () => _tts.speak('${it.title}. ${it.evidence}. ${it.howTo}')))],
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(color: const Color(0xFF0E3B2E), borderRadius: BorderRadius.circular(20)),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.handshake_outlined, size: 50, color: Color(0xFFE5CFA0)),
+                        SizedBox(height: 8),
+                        Text('رفيق الخير', style: TextStyle(color: Color(0xFFE5CFA0), fontSize: 28, fontWeight: FontWeight.bold)),
+                        Text('رفيقك إلى الطاعة والاستقامة', style: TextStyle(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      title: const Text('تذكير بالصلاة على النبي ﷺ'),
+                      subtitle: Text('صليت اليوم: $_salawat مرة'),
+                      trailing: ElevatedButton(
+                        onPressed: () async {
+                          setState(() => _salawat++);
+                          (await SharedPreferences.getInstance()).setInt('salawat', _salawat);
+                          _notifyAndSpeak('الصلاة على النبي ﷺ', 'اللهم صل وسلم وبارك على نبينا محمد');
+                        },
+                        child: const Text('صلِّ عليه'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final it in [kItems[0], kItems[3], kItems[5]])
+                    Card(child: ListTile(title: Text(it.title), subtitle: Text(it.body), onTap: () => _notifyAndSpeak(it.title, '${it.evidence} ${it.howTo}'))),
+                ],
+              );
+            }
+          }
+          DART_EOF
+      - name: Configure Android label and compileSdk 36
+        run: |
+          python3 - << 'PY_EOF'
+          from pathlib import Path
+          import re
+          mp = Path("android/app/src/main/AndroidManifest.xml")
+          txt = mp.read_text(encoding="utf-8")
+          txt = re.sub(r'android:label="[^"]*"', 'android:label="رفيق الخير"', txt, count=1)
+          perms = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+          if "POST_NOTIFICATIONS" not in txt:
+              txt = txt.replace("<application", perms + "    <application", 1)
+          mp.write_text(txt, encoding="utf-8")
+          for gp_name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              gp = Path(gp_name)
+              if gp.exists():
+                  g = gp.read_text(encoding="utf-8")
+                  g = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 36", g)
+                  g = re.sub(r"compileSdkVersion\s+flutter\.compileSdkVersion", "compileSdkVersion 36", g)
+                  gp.write_text(g, encoding="utf-8")
+          PY_EOF
+      - name: Build Release APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+      - name: Upload Rafiq Al-Khayr APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rafiq-AlKhayr-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
